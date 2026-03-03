@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Road Risk Heatmap ~ Bajjuri Rithish</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            bg: '#0f172a',
+                            panel: '#1e293b',
+                            border: '#334155'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body class="bg-dark-bg text-slate-100 font-sans h-screen flex flex-col overflow-hidden">
+    <header
+        class="bg-dark-panel shadow-md border-b border-dark-border p-4 flex justify-between items-center z-10 relative backdrop-blur-md bg-opacity-95">
+        <div class="flex items-center gap-3">
+            <div
+                class="w-10 h-10 rounded-full bg-gradient-to-br from-red-500 to-orange-500 flex items-center justify-center shadow-lg shadow-red-500/20">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+            </div>
+            <div>
+                <h1
+                    class="text-xl md:text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-red-400 to-yellow-400">
+                    Road Risk Heatmap
+                </h1>
+                <p class="text-xs text-slate-400 hidden md:block">Crowd-Powered Road Safety Analytics</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="showFilterBtn"
+                class="bg-dark-border hover:bg-slate-600 text-sm font-medium px-4 py-2 rounded-lg transition shadow flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                </svg>
+                Filters
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-grow relative">
+        <div id="map" class="absolute inset-0 z-0 bg-dark-bg"></div>
+
+        <!-- Locate Me Button -->
+        <div class="absolute bottom-6 left-4 z-20">
+            <button id="locateMeBtn"
+                class="bg-dark-panel border border-dark-border hover:bg-slate-700 text-white p-3 rounded-full shadow-lg transition flex items-center justify-center group"
+                title="Find My Location">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                    class="h-6 w-6 text-blue-400 group-hover:scale-110 transition-transform" fill="none"
+                    viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="filterPanel"
+            class="hidden absolute top-4 right-4 bg-dark-panel p-5 rounded-xl shadow-2xl z-20 border border-dark-border w-64 backdrop-blur-md bg-opacity-95 transform transition-all duration-300">
+            <div class="flex justify-between items-center mb-4 pb-2 border-b border-dark-border">
+                <h3 class="font-semibold text-lg text-white">Filter Incidents</h3>
+                <button id="closeFilterBtn"
+                    class="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-700 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd"
+                            d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                            clip-rule="evenodd" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-sm">
+                <label class="flex items-center space-x-3 cursor-pointer group">
+                    <input type="checkbox"
+                        class="filter-cb w-4 h-4 text-blue-500 rounded bg-slate-800 border-slate-600 focus:ring-blue-500"
+                        value="All" checked>
+                    <span class="text-slate-200 group-hover:text-white transition">All Incidents</span>
+                </label>
+                <label class="flex items-center space-x-3 cursor-pointer group">
+                    <input type="checkbox"
+                        class="filter-cb w-4 h-4 text-red-500 rounded bg-slate-800 border-slate-600 focus:ring-red-500"
+                        value="Accident">
+                    <span class="text-slate-300 group-hover:text-white transition flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Accidents
+                    </span>
+                </label>
+                <label class="flex items-center space-x-3 cursor-pointer group">
+                    <input type="checkbox"
+                        class="filter-cb w-4 h-4 text-orange-500 rounded bg-slate-800 border-slate-600 focus:ring-orange-500"
+                        value="Near Miss">
+                    <span class="text-slate-300 group-hover:text-white transition flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-orange-500 inline-block"></span> Near Misses
+                    </span>
+                </label>
+                <label class="flex items-center space-x-3 cursor-pointer group">
+                    <input type="checkbox"
+                        class="filter-cb w-4 h-4 text-yellow-500 rounded bg-slate-800 border-slate-600 focus:ring-yellow-500"
+                        value="Pothole">
+                    <span class="text-slate-300 group-hover:text-white transition flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-yellow-500 inline-block"></span> Potholes
+                    </span>
+                </label>
+                <label class="flex items-center space-x-3 cursor-pointer group">
+                    <input type="checkbox"
+                        class="filter-cb w-4 h-4 text-slate-400 rounded bg-slate-800 border-slate-600 focus:ring-slate-400"
+                        value="Poor Lighting">
+                    <span class="text-slate-300 group-hover:text-white transition flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-slate-400 inline-block"></span> Poor Lighting
+                    </span>
+                </label>
+            </div>
+        </div>
+
+        <div
+            class="absolute bottom-6 right-4 bg-dark-panel p-4 rounded-xl shadow-lg z-20 border border-dark-border backdrop-blur-md bg-opacity-95">
+            <h4 class="text-xs font-bold uppercase tracking-wider mb-3 text-slate-400">Risk Intensity Heat</h4>
+            <div class="flex flex-col gap-3 text-sm text-slate-300">
+                <div class="flex items-center gap-3">
+                    <div class="w-5 h-5 rounded-full"
+                        style="background: radial-gradient(circle, rgba(255,0,0,1) 0%, rgba(255,0,0,0.4) 100%); box-shadow: 0 0 10px rgba(255,0,0,0.5);">
+                    </div>
+                    <span>High Severity</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-5 h-5 rounded-full"
+                        style="background: radial-gradient(circle, rgba(255,165,0,1) 0%, rgba(255,165,0,0.4) 100%); box-shadow: 0 0 10px rgba(255,165,0,0.5);">
+                    </div>
+                    <span>Medium Severity</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-5 h-5 rounded-full"
+                        style="background: radial-gradient(circle, rgba(0,0,255,1) 0%, rgba(0,0,255,0.4) 100%); box-shadow: 0 0 10px rgba(0,0,255,0.5);">
+                    </div>
+                    <span>Low Severity</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="absolute top-6 left-1/2 transform -translate-x-1/2 z-20 pointer-events-none">
+            <div
+                class="bg-dark-panel/90 text-sm px-6 py-2.5 rounded-full text-center shadow-lg border border-dark-border text-slate-200 backdrop-blur flex items-center gap-2 animate-bounce-slow">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-red-400" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+                </svg>
+                Click anywhere on the map to drop a report pin
+            </div>
+        </div>
+
+        <div id="reportModal"
+            class="hidden absolute inset-0 z-30 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 opacity-0 transition-opacity duration-300">
+            <div class="bg-dark-panel rounded-2xl w-full max-w-md shadow-2xl border border-dark-border overflow-hidden transform scale-95 transition-transform duration-300"
+                id="reportModalContent">
+                <div class="bg-gradient-to-r from-red-600 to-orange-600 p-5 relative overflow-hidden">
+                    <div class="absolute inset-0 bg-black/10"></div>
+                    <div class="relative flex justify-between items-center">
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                            Report Incident
+                        </h2>
+                    </div>
+                </div>
+
+                <form id="reportForm" class="p-6 space-y-5">
+                    <input type="hidden" id="lat" name="latitude">
+                    <input type="hidden" id="lng" name="longitude">
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-300 mb-1.5">Incident Type</label>
+                        <div class="relative">
+                            <select id="type" required
+                                class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-4 pr-10 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 appearance-none transition">
+                                <option value="Accident">Accident</option>
+                                <option value="Near Miss">Near Miss</option>
+                                <option value="Pothole">Pothole</option>
+                                <option value="Poor Lighting">Poor Lighting</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-300 mb-1.5">Severity</label>
+                        <div class="grid grid-cols-3 gap-3">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="severity_radio" value="High" class="peer sr-only" required>
+                                <div
+                                    class="rounded-lg border border-slate-700 bg-slate-800 py-2 text-center hover:bg-slate-700 peer-checked:border-red-500 peer-checked:bg-red-500/10 peer-checked:text-red-400 transition">
+                                    <div class="text-sm font-semibold">High</div>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="severity_radio" value="Medium" class="peer sr-only" required>
+                                <div
+                                    class="rounded-lg border border-slate-700 bg-slate-800 py-2 text-center hover:bg-slate-700 peer-checked:border-orange-500 peer-checked:bg-orange-500/10 peer-checked:text-orange-400 transition">
+                                    <div class="text-sm font-semibold">Medium</div>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="severity_radio" value="Low" class="peer sr-only" required>
+                                <div
+                                    class="rounded-lg border border-slate-700 bg-slate-800 py-2 text-center hover:bg-slate-700 peer-checked:border-blue-500 peer-checked:bg-blue-500/10 peer-checked:text-blue-400 transition">
+                                    <div class="text-sm font-semibold">Low</div>
+                                </div>
+                            </label>
+                            <input type="hidden" id="severity" value="">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-300 mb-1.5 flex justify-between">
+                            <span>Description</span>
+                            <span class="text-slate-500 text-xs font-normal">Optional</span>
+                        </label>
+                        <textarea id="description" rows="3"
+                            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 placeholder-slate-600 transition mb-4"
+                            placeholder="e.g. Blind turn with no signal..."></textarea>
+                    </div>
+
+                    <div>
+                        <label
+                            class="flex items-center space-x-3 cursor-pointer p-3 bg-red-500/10 border border-red-500/30 rounded-lg hover:bg-red-500/20 transition">
+                            <input type="checkbox" id="notifyPoliceCb"
+                                class="w-5 h-5 text-red-600 rounded bg-slate-800 border-red-500 focus:ring-red-500 focus:ring-offset-slate-900">
+                            <div class="flex flex-col">
+                                <span class="text-red-400 font-bold text-sm flex items-center gap-1">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20"
+                                        fill="currentColor">
+                                        <path fill-rule="evenodd"
+                                            d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                                            clip-rule="evenodd" />
+                                    </svg>
+                                    NOTIFY POLICE INSTANTLY
+                                </span>
+                                <span class="text-slate-400 text-xs mt-0.5">Dispatches local authorities to this exact
+                                    location</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="flex gap-3 pt-4 border-t border-dark-border">
+                        <button type="button" id="cancelBtn"
+                            class="flex-1 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 font-medium py-2.5 rounded-lg transition duration-200">Cancel</button>
+                        <button type="submit"
+                            class="flex-1 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white font-medium py-2.5 rounded-lg shadow-lg shadow-red-500/25 transition duration-200 transform hover:-translate-y-0.5"
+                            id="submitBtn">
+                            Submit Report
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>
